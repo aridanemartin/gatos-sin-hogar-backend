@@ -25,7 +25,9 @@ export const uploadImage = async (file, id) => {
         await r2.send(putObjectCommand);
         const imageUrl = `${process.env.CLOUDFARE_ENDPOINT}/${process.env.CLOUDFARE_BUCKET_NAME}/images/${id}`;
 
-        imageCache.set(id, imageUrl);
+        // Drop any cached signed URL; the next read signs the new object.
+        // (Caching this plain URL broke the photo for an hour: it is not signed.)
+        imageCache.del(id);
         return imageUrl;
     } catch (error) {
         throw error;

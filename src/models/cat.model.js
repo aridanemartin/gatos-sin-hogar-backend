@@ -5,6 +5,9 @@ import {
     deleteImage
 } from '../services/imageService.js';
 
+// `picture` is a blob flag: an empty buffer means the cat has no photo.
+const hasPicture = (picture) => Boolean(picture && picture.length > 0);
+
 export class CatModel {
     static async getAll(req) {
         try {
@@ -48,9 +51,11 @@ export class CatModel {
         try {
             const cat = await db.query('SELECT * FROM cat WHERE id = ?', [id]);
 
-            if (cat[0][0].picture) {
+            if (cat[0][0] && hasPicture(cat[0][0].picture)) {
                 const catPicture = await getImage(id);
                 cat[0][0].picture = catPicture;
+            } else if (cat[0][0]) {
+                cat[0][0].picture = null;
             }
 
             return cat[0][0];
@@ -115,7 +120,6 @@ export class CatModel {
             locationId,
             breedId,
             hasChip,
-            picture,
             description,
             personality,
             hasPassedAway,
@@ -125,9 +129,10 @@ export class CatModel {
             dietaryNeeds,
             clinicId
         } = input;
+        // `picture` is owned by the upload/delete image routes, not by edits.
 
         try {
-            const query = `UPDATE cat SET name = ?, gender = ?, birth_date = ?, location_id = ?, breed_id = ?, has_chip = ?, picture = ?, description = ?, personality = ?, has_passed_away = ?, spayed_neutered = ?, has_leukemia = ?, medical_conditions = ?, dietary_needs = ?, clinic_id = ? WHERE id = ?`;
+            const query = `UPDATE cat SET name = ?, gender = ?, birth_date = ?, location_id = ?, breed_id = ?, has_chip = ?, description = ?, personality = ?, has_passed_away = ?, spayed_neutered = ?, has_leukemia = ?, medical_conditions = ?, dietary_needs = ?, clinic_id = ? WHERE id = ?`;
 
             const values = [
                 name,
@@ -137,7 +142,6 @@ export class CatModel {
                 locationId,
                 breedId,
                 hasChip,
-                picture,
                 description,
                 personality,
                 hasPassedAway,
@@ -161,6 +165,10 @@ export class CatModel {
 
     static async delete(id) {
         try {
+            // Remove the photo too, or it stays in the bucket for ever.
+            const [rows] = await db.query('SELECT picture FROM cat WHERE id = ?', [id]);
+            if (rows[0] && hasPicture(rows[0].picture)) await deleteImage(id);
+
             const response = await db.query('DELETE FROM cat WHERE id = ?', [
                 id
             ]);
@@ -174,6 +182,11 @@ export class CatModel {
     static async uploadImage(req, id) {
         try {
             const imageUrl = await uploadImage(req.file, id);
+            // Mark the cat as having a photo so lists sign its URL.
+            await db.query('UPDATE cat SET picture = ? WHERE id = ?', [
+                `images/${id}`,
+                id
+            ]);
             return { imageUrl };
         } catch (error) {
             throw error;
@@ -185,7 +198,7 @@ export class CatModel {
             const cat = await db.query('SELECT picture FROM cat WHERE id = ?', [
                 id
             ]);
-            if (!cat[0][0] || !cat[0][0].picture) {
+            if (!cat[0][0] || !hasPicture(cat[0][0].picture)) {
                 return null;
             }
 
@@ -205,7 +218,7 @@ export class CatModel {
 
         const imageUrls = {};
         for (const cat of cats[0]) {
-            if (cat.picture) {
+            if (hasPicture(cat.picture)) {
                 try {
                     const r2ImageSignedUrl = await getImage(cat.id);
                     imageUrls[cat.id] = r2ImageSignedUrl;
@@ -224,6 +237,7 @@ export class CatModel {
     static async deleteImage(id) {
         try {
             const data = await deleteImage(id);
+            await db.query("UPDATE cat SET picture = '' WHERE id = ?", [id]);
             return data;
         } catch (error) {
             console.error('Error deleting image:', error);
