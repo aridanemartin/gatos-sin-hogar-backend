@@ -9,6 +9,30 @@ import {
 const hasPicture = (picture) => Boolean(picture && picture.length > 0);
 
 export class CatModel {
+    /** Every cat, passed away included, for the volunteers' panel. */
+    static async getAdminList() {
+        try {
+            const [rows] = await db.query(
+                `SELECT cat.id, cat.name, cat.gender, cat.birth_date, cat.has_passed_away,
+                        cat.picture, cat.description, location.name AS location_name
+                 FROM cat LEFT JOIN location ON location.id = cat.location_id
+                 ORDER BY cat.name`
+            );
+            const withPhoto = rows.filter((cat) => hasPicture(cat.picture)).map((cat) => cat.id);
+            const pictures = await CatModel.getImages(withPhoto);
+
+            return rows.map((cat) => ({
+                ...cat,
+                picture: pictures[cat.id] || null,
+                has_description: Boolean(cat.description && cat.description.trim()),
+                description: undefined
+            }));
+        } catch (error) {
+            console.error('Error fetching admin cat list:', error);
+            throw error;
+        }
+    }
+
     static async getAll(req) {
         try {
             const { currentPage, itemsPerPage, offset } = req.pagination;

@@ -13,6 +13,8 @@ export const createCatRouter = ({ CatModel }) => {
     const catController = new CatController({ CatModel });
 
     catRouter.get('/', paginationMiddleware, catController.getAll);
+    // Before '/:id' so "admin" is not read as a cat id.
+    catRouter.get('/admin', authenticateTokenFromCookie, catController.getAdminList);
     catRouter.get('/:id', catController.getById);
     catRouter.post('/', authenticateTokenFromCookie, catController.create);
     catRouter.post(

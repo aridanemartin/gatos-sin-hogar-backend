@@ -3,6 +3,16 @@ export class CatController {
         this.catModel = CatModel;
     }
 
+    getAdminList = async (req, res) => {
+        try {
+            const cats = await this.catModel.getAdminList();
+            res.status(200).json({ data: cats });
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Internal Server Error' });
+        }
+    };
+
     getAll = async (req, res) => {
         try {
             const response = await this.catModel.getAll(req);
