@@ -10,12 +10,14 @@ export class CatModel {
         try {
             const { currentPage, itemsPerPage, offset } = req.pagination;
 
-            const countQuery = 'SELECT COUNT(*) as totalCount FROM cat';
+            // The public list only shows cats that are still alive.
+            const countQuery =
+                'SELECT COUNT(*) as totalCount FROM cat WHERE has_passed_away = 0';
             const countResult = await db.query(countQuery);
             const totalCount = countResult[0][0].totalCount;
             const totalPages = Math.ceil(totalCount / itemsPerPage);
 
-            const dataQuery = `SELECT * FROM cat LIMIT ${itemsPerPage} OFFSET ${offset}`;
+            const dataQuery = `SELECT * FROM cat WHERE has_passed_away = 0 ORDER BY id LIMIT ${itemsPerPage} OFFSET ${offset}`;
             const cats = await db.query(dataQuery);
 
             const catIds = cats[0].map((cat) => cat.id);
@@ -76,12 +78,13 @@ export class CatModel {
         clinicId
     }) {
         try {
-            const query = `INSERT INTO cat (name, gender, birth_date, location_id, breed_id, has_chip, picture, description, personality, has_passed_away, spayed_neutered, has_leukemia, medical_conditions, dietary_needs, clinic_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+            const query = `INSERT INTO cat (name, gender, birth_date, location_id, breed_id, has_chip, picture, description, personality, has_passed_away, spayed_neutered, has_leukemia, medical_conditions, dietary_needs, clinic_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
             const values = [
                 name,
                 gender,
-                birthDate,
+                // An empty date from the form means "unknown", not ''.
+                birthDate || null,
                 locationId,
                 breedId,
                 hasChip,
@@ -129,7 +132,8 @@ export class CatModel {
             const values = [
                 name,
                 gender,
-                birthDate,
+                // An empty date from the form means "unknown", not ''.
+                birthDate || null,
                 locationId,
                 breedId,
                 hasChip,
@@ -193,6 +197,8 @@ export class CatModel {
     }
 
     static async getImages(ids) {
+        // An empty page (e.g. past the last one) would build `IN ()`.
+        if (ids.length === 0) return {};
         const placeholders = ids.map(() => '?').join(',');
         const query = `SELECT id, picture FROM cat WHERE id IN (${placeholders})`;
         const cats = await db.query(query, ids);

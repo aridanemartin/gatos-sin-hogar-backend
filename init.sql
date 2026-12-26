@@ -113,6 +113,7 @@ CREATE TABLE `cat` (
   `personality` varchar(255) DEFAULT NULL,
   `has_passed_away` tinyint(1) NOT NULL,
   `spayed_neutered` tinyint(1) DEFAULT NULL,
+  `has_leukemia` tinyint(1) DEFAULT NULL,
   `medical_conditions` text DEFAULT NULL,
   `dietary_needs` text DEFAULT NULL,
   `clinic_id` int(11) DEFAULT NULL,

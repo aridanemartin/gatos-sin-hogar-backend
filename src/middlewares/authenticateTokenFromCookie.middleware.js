@@ -2,7 +2,6 @@ import jwt from 'jsonwebtoken';
 
 export const authenticateTokenFromCookie = (req, res, next) => {
     const token = req.cookies.accessToken;
-    console.log('token', token);
     if (!token) {
         return res
             .status(401)
